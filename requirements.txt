@@ -4,3 +4,4 @@ pandas
 fastparquet
 torch
 tqdm
+matplotlib
