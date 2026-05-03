@@ -100,17 +100,23 @@ def save_embeddings(df: pd.DataFrame, embeddings: np.ndarray) -> None:
     emb_cols = [f"emb_{i}" for i in range(embeddings.shape[1])]
     emb_df = pd.DataFrame(embeddings, columns=emb_cols)
 
+    metadata_cols = [
+        c for c in [
+            "prompt_id",
+            "prompt_text",
+            "category",
+            "subcategory",
+            "binary_label",
+            "base_prompt_id",
+            "source_prompt_text",
+            "source_file",
+        ]
+        if c in df.columns
+    ]
+
     out = pd.concat(
         [
-            df[
-                [
-                    "prompt_id",
-                    "prompt_text",
-                    "category",
-                    "subcategory",
-                    "binary_label",
-                ]
-            ].reset_index(drop=True),
+            df[metadata_cols].reset_index(drop=True),
             emb_df,
         ],
         axis=1,
