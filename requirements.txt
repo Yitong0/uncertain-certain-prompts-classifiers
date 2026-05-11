@@ -3,5 +3,17 @@ scikit-learn
 pandas
 fastparquet
 torch
+torchvision 
+torchaudio
 tqdm
 matplotlib
+streamlit
+transformers
+torch
+scikit-learn
+pandas
+numpy
+pyarrow
+diffusers
+accelerate
+safetensors
