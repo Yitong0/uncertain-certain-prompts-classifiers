@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix, roc_auc_score
 
 
 import sys
@@ -67,6 +67,11 @@ def print_report(report: dict, model_name: str) -> None:
     print(f"  F1 certain       : {overall['f1_certain']:.4f}")
     print(f"  F1 uncertain     : {overall['f1_uncertain']:.4f}")
 
+    if overall["auc"] is not None:
+        print(f"  AUC              : {overall['auc']:.4f}")
+    else:
+        print("  AUC              : not available")
+
     print("\n  Confusion matrix:")
     print("                 predicted certain   predicted uncertain")
     cm = overall["confusion_matrix"]
@@ -82,7 +87,7 @@ def print_report(report: dict, model_name: str) -> None:
         )
 
 
-def subcategory_report(y_test, y_pred, meta_test) -> dict:
+def subcategory_report(y_test, y_pred, meta_test, y_score=None) -> dict:
     class_report = classification_report(
         y_test,
         y_pred,
@@ -91,6 +96,11 @@ def subcategory_report(y_test, y_pred, meta_test) -> dict:
         zero_division=0,
     )
 
+    if y_score is not None and len(np.unique(y_test)) == 2:
+        auc = float(roc_auc_score(y_test, y_score))
+    else:
+        auc = None
+
     report = {}
 
     report["overall"] = {
@@ -98,6 +108,7 @@ def subcategory_report(y_test, y_pred, meta_test) -> dict:
         "macro_f1": float(f1_score(y_test, y_pred, average="macro")),
         "f1_certain": float(class_report["certain"]["f1-score"]),
         "f1_uncertain": float(class_report["uncertain"]["f1-score"]),
+        "auc": auc,
         "classification_report": class_report,
         "confusion_matrix": confusion_matrix(y_test, y_pred).tolist(),
     }

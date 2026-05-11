@@ -16,12 +16,13 @@ Usage:
 from __future__ import annotations
 
 import sys
+import json
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import json
 import numpy as np
+
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
@@ -30,6 +31,7 @@ from sklearn.metrics import (
     f1_score,
     classification_report,
     confusion_matrix,
+    roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
 
@@ -49,15 +51,17 @@ UNCERTAIN_SUBCATEGORIES = [
 
 
 def run_one_subcategory(X, meta, subcategory: str) -> dict:
-    # Keep only certain prompts and the selected uncertain subcategory
-    mask = (meta["subcategory"] == "certain") | (meta["subcategory"] == subcategory)
+    # Keep only certain + selected uncertain subclass
+    mask = (meta["subcategory"] == "certain") | (
+        meta["subcategory"] == subcategory
+    )
 
     X_sub = X[mask.to_numpy()]
     meta_sub = meta[mask].reset_index(drop=True)
 
-    # Relabel:
+    # Labels:
     # 0 = certain
-    # 1 = selected uncertain subcategory
+    # 1 = selected uncertain subclass
     y = np.where(meta_sub["subcategory"] == "certain", 0, 1)
 
     X_train, X_test, y_train, y_test = train_test_split(
@@ -68,11 +72,11 @@ def run_one_subcategory(X, meta, subcategory: str) -> dict:
         stratify=y,
     )
 
-    pipe = Pipeline(
+    clf = Pipeline(
         [
             ("scaler", StandardScaler()),
             (
-                "clf",
+                "lr",
                 LogisticRegression(
                     **LR_CONFIG,
                     random_state=RANDOM_STATE,
@@ -81,8 +85,12 @@ def run_one_subcategory(X, meta, subcategory: str) -> dict:
         ]
     )
 
-    pipe.fit(X_train, y_train)
-    y_pred = pipe.predict(X_test)
+    clf.fit(X_train, y_train)
+
+    y_pred = clf.predict(X_test)
+
+    # Probability/score for class 1 = selected uncertain subclass
+    y_score = clf.predict_proba(X_test)[:, 1]
 
     class_names = ["certain", subcategory]
 
@@ -96,18 +104,23 @@ def run_one_subcategory(X, meta, subcategory: str) -> dict:
 
     cm = confusion_matrix(y_test, y_pred).tolist()
 
+    auc = None
+    if len(np.unique(y_test)) == 2:
+        auc = float(roc_auc_score(y_test, y_score))
+
     result = {
         "subcategory": subcategory,
         "n_total": int(len(y)),
-        "n_certain_total": int(np.sum(y == 0)),
-        "n_uncertain_total": int(np.sum(y == 1)),
         "n_test": int(len(y_test)),
         "n_certain_test": int(np.sum(y_test == 0)),
         "n_uncertain_test": int(np.sum(y_test == 1)),
         "accuracy": float(accuracy_score(y_test, y_pred)),
         "macro_f1": float(f1_score(y_test, y_pred, average="macro")),
         "f1_certain": float(clf_report["certain"]["f1-score"]),
-        "f1_uncertain_subcategory": float(clf_report[subcategory]["f1-score"]),
+        "f1_uncertain_subcategory": float(
+            clf_report[subcategory]["f1-score"]
+        ),
+        "auc": auc,
         "classification_report": clf_report,
         "confusion_matrix": cm,
     }
@@ -118,16 +131,24 @@ def run_one_subcategory(X, meta, subcategory: str) -> dict:
 def print_result(result: dict) -> None:
     subcat = result["subcategory"]
 
-    print("\n" + "=" * 70)
+    print("\n" + "=" * 72)
     print(f"  Logistic Regression: certain vs {subcat}")
-    print("=" * 70)
+    print("=" * 72)
 
     print(f"  Total samples       : {result['n_total']}")
     print(f"  Test samples        : {result['n_test']}")
     print(f"  Accuracy            : {result['accuracy']:.4f}")
     print(f"  Macro F1            : {result['macro_f1']:.4f}")
     print(f"  F1 certain          : {result['f1_certain']:.4f}")
-    print(f"  F1 {subcat:17s}: {result['f1_uncertain_subcategory']:.4f}")
+    print(
+        f"  F1 {subcat:17s}: "
+        f"{result['f1_uncertain_subcategory']:.4f}"
+    )
+
+    if result["auc"] is not None:
+        print(f"  AUC                 : {result['auc']:.4f}")
+    else:
+        print("  AUC                 : not available")
 
     cm = result["confusion_matrix"]
 

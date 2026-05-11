@@ -9,7 +9,7 @@ Does:
 3. Plot histogram of LR weights.
 4. Rank dimensions by absolute weight.
 5. Retrain LR using only top-k dimensions.
-6. Compare performance.
+6. Compare performance, including AUC.
 
 Usage:
     python src/train/lr_weight_analysis.py
@@ -30,7 +30,13 @@ import matplotlib.pyplot as plt
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    classification_report,
+    confusion_matrix,
+    roc_auc_score,
+)
 
 from config import RANDOM_STATE, RESULTS_DIR, LR_CONFIG
 from utils import load_embeddings, split
@@ -62,6 +68,9 @@ def train_lr(X_train, y_train):
 def evaluate(pipe, X_test, y_test):
     y_pred = pipe.predict(X_test)
 
+    # Probability of class 1 = uncertain
+    y_score = pipe.predict_proba(X_test)[:, 1]
+
     class_report = classification_report(
         y_test,
         y_pred,
@@ -70,11 +79,16 @@ def evaluate(pipe, X_test, y_test):
         zero_division=0,
     )
 
+    auc = None
+    if len(np.unique(y_test)) == 2:
+        auc = float(roc_auc_score(y_test, y_score))
+
     return {
         "accuracy": float(accuracy_score(y_test, y_pred)),
         "macro_f1": float(f1_score(y_test, y_pred, average="macro")),
         "f1_certain": float(class_report["certain"]["f1-score"]),
         "f1_uncertain": float(class_report["uncertain"]["f1-score"]),
+        "auc": auc,
         "confusion_matrix": confusion_matrix(y_test, y_pred).tolist(),
     }
 
@@ -169,10 +183,15 @@ def run_top_k_experiments(
         print("\n" + "=" * 60)
         print(f"Top-{k} dimensions only")
         print("=" * 60)
-        print(f"Accuracy   : {result['accuracy']:.4f}")
-        print(f"Macro F1   : {result['macro_f1']:.4f}")
-        print(f"F1 certain : {result['f1_certain']:.4f}")
+        print(f"Accuracy    : {result['accuracy']:.4f}")
+        print(f"Macro F1    : {result['macro_f1']:.4f}")
+        print(f"F1 certain  : {result['f1_certain']:.4f}")
         print(f"F1 uncertain: {result['f1_uncertain']:.4f}")
+
+        if result["auc"] is not None:
+            print(f"AUC         : {result['auc']:.4f}")
+        else:
+            print("AUC         : not available")
 
     return results
 
@@ -195,6 +214,11 @@ def main():
     print(f"Macro F1    : {full_result['macro_f1']:.4f}")
     print(f"F1 certain  : {full_result['f1_certain']:.4f}")
     print(f"F1 uncertain: {full_result['f1_uncertain']:.4f}")
+
+    if full_result["auc"] is not None:
+        print(f"AUC         : {full_result['auc']:.4f}")
+    else:
+        print("AUC         : not available")
 
     weights = get_lr_weights(full_pipe)
 
@@ -222,6 +246,7 @@ def main():
     }
 
     json_path = out_dir / "lr_weight_analysis_results.json"
+
     with open(json_path, "w") as f:
         json.dump(all_results, f, indent=2)
 
@@ -237,6 +262,7 @@ def main():
             "macro_f1": full_result["macro_f1"],
             "f1_certain": full_result["f1_certain"],
             "f1_uncertain": full_result["f1_uncertain"],
+            "auc": full_result["auc"],
         }
     )
 
@@ -249,6 +275,7 @@ def main():
                 "macro_f1": r["macro_f1"],
                 "f1_certain": r["f1_certain"],
                 "f1_uncertain": r["f1_uncertain"],
+                "auc": r["auc"],
             }
         )
 

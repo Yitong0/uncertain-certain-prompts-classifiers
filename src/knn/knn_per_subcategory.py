@@ -28,6 +28,7 @@ from sklearn.metrics import (
     f1_score,
     classification_report,
     confusion_matrix,
+    roc_auc_score,
 )
 from sklearn.model_selection import train_test_split
 
@@ -73,6 +74,9 @@ def run_one_subcategory(X, meta, subcategory: str) -> dict:
 
     y_pred = clf.predict(X_test)
 
+    # Probability/score for class 1 = selected uncertain subclass
+    y_score = clf.predict_proba(X_test)[:, 1]
+
     class_names = ["certain", subcategory]
 
     clf_report = classification_report(
@@ -84,6 +88,10 @@ def run_one_subcategory(X, meta, subcategory: str) -> dict:
     )
 
     cm = confusion_matrix(y_test, y_pred).tolist()
+
+    auc = None
+    if len(np.unique(y_test)) == 2:
+        auc = float(roc_auc_score(y_test, y_score))
 
     result = {
         "subcategory": subcategory,
@@ -97,6 +105,7 @@ def run_one_subcategory(X, meta, subcategory: str) -> dict:
         "f1_uncertain_subcategory": float(
             clf_report[subcategory]["f1-score"]
         ),
+        "auc": auc,
         "classification_report": clf_report,
         "confusion_matrix": cm,
     }
@@ -120,6 +129,11 @@ def print_result(result: dict) -> None:
         f"  F1 {subcat:17s}: "
         f"{result['f1_uncertain_subcategory']:.4f}"
     )
+
+    if result["auc"] is not None:
+        print(f"  AUC                 : {result['auc']:.4f}")
+    else:
+        print("  AUC                 : not available")
 
     cm = result["confusion_matrix"]
 

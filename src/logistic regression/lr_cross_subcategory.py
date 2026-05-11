@@ -1,5 +1,5 @@
 """
-train/logistic_regression_cross_subcategory_generalization.py
+train/logistic_regression_cross_subcategory.py
 -------------------------------------------------------------
 Train Logistic Regression on:
     certain vs ONE uncertain subcategory
@@ -92,6 +92,11 @@ def print_cross_result(train_subcat: str, test_subcat: str, report: dict) -> Non
     print(f"F1 certain    : {overall['f1_certain']:.4f}")
     print(f"F1 uncertain  : {overall['f1_uncertain']:.4f}")
 
+    if overall["auc"] is not None:
+        print(f"AUC           : {overall['auc']:.4f}")
+    else:
+        print("AUC           : not available")
+
     print("\nConfusion matrix:")
     print("                 predicted certain   predicted uncertain")
     print(f"true certain           {cm[0][0]:5d}              {cm[0][1]:5d}")
@@ -150,11 +155,13 @@ def run() -> dict:
 
         # Test on same subcategory holdout
         y_pred_same = clf.predict(X_train_test)
+        y_score_same = clf.predict_proba(X_train_test)[:, 1]
 
         same_report = subcategory_report(
             y_train_test,
             y_pred_same,
             meta_train_test,
+            y_score=y_score_same,
         )
 
         all_results[train_subcat][train_subcat] = same_report
@@ -178,11 +185,13 @@ def run() -> dict:
             )
 
             y_pred = clf.predict(X_test)
+            y_score = clf.predict_proba(X_test)[:, 1]
 
             report = subcategory_report(
                 y_test,
                 y_pred,
                 meta_test,
+                y_score=y_score,
             )
 
             all_results[train_subcat][test_subcat] = report
@@ -210,6 +219,7 @@ def run() -> dict:
                     "macro_f1": overall["macro_f1"],
                     "f1_certain": overall["f1_certain"],
                     "f1_uncertain": overall["f1_uncertain"],
+                    "auc": overall["auc"],
                 }
             )
 
@@ -226,8 +236,15 @@ def run() -> dict:
         columns="test_uncertain_subcategory",
         values="macro_f1",
     )
-
     print(matrix.round(4).to_string())
+
+    print("\nSummary matrix: AUC")
+    auc_matrix = df_summary.pivot(
+        index="train_uncertain_subcategory",
+        columns="test_uncertain_subcategory",
+        values="auc",
+    )
+    print(auc_matrix.round(4).to_string())
 
     return all_results
 
