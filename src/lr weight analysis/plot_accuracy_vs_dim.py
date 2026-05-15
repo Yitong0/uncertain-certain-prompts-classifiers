@@ -31,17 +31,18 @@ df = pd.DataFrame(results)
 OUT_DIR = Path("results/lr_weight_analysis/plots")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-x_pos = range(len(df))
-
-
 plt.figure(figsize=(12, 7))
-# Colors
-accuracy_color = "#7C3AED"   
-macrof1_color = "#EC4899"
-auc_color = "#059669"       
 
+# Colors
+accuracy_color = "#7C3AED"
+macrof1_color = "#EC4899"
+auc_color = "#059669"
+
+x = df["dimensions"]
+
+# Accuracy
 plt.plot(
-    x_pos,
+    x,
     df["accuracy"],
     marker="o",
     markersize=9,
@@ -50,8 +51,9 @@ plt.plot(
     label="Accuracy",
 )
 
+# Macro F1
 plt.plot(
-    x_pos,
+    x,
     df["macro_f1"],
     marker="o",
     markersize=9,
@@ -60,8 +62,9 @@ plt.plot(
     label="Macro F1",
 )
 
+# AUC
 plt.plot(
-    x_pos,
+    x,
     df["auc"],
     marker="o",
     markersize=9,
@@ -70,9 +73,11 @@ plt.plot(
     label="AUC",
 )
 
+# Log-scale x-axis
+plt.xscale("log")
 
 plt.xlabel(
-    "Number of selected dimensions (not to scale)",
+    "Number of selected dimensions (log scale)",
     fontsize=14,
 )
 
@@ -87,10 +92,10 @@ plt.title(
     pad=16,
 )
 
-# Evenly spaced tick positions
+# Exact dimension ticks
 plt.xticks(
-    ticks=list(x_pos),
-    labels=[str(x) for x in df["dimensions"]],
+    ticks=x,
+    labels=[str(v) for v in x],
     fontsize=12,
 )
 
@@ -109,7 +114,6 @@ plt.legend(
 )
 
 plt.tight_layout()
-
 
 out_path = OUT_DIR / "performance_vs_dimensions.png"
 
